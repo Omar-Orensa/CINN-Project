@@ -147,3 +147,34 @@ def handle_missing_values(df):
             
     print("Missing values handled.")
     return df_clean
+
+def get_numerical_statistics(df):
+    """
+    Computes and reports descriptive statistics for numerical features
+    as required by the project.
+    """
+    print("Computing descriptive statistics for numerical features...")
+    
+    # Define the features that are semantically numerical (not categories)
+    numerical_cols = ['age', 'trestbps', 'chol', 'thalach', 'oldpeak']
+    
+    # Use .describe() to get most of the stats (mean, std, min, max, 50%(median))
+    stats_df = df[numerical_cols].describe()
+    
+    # Add variance (which isn't in .describe())
+    stats_df.loc['variance'] = df[numerical_cols].var()
+    
+    # Add range (which isn't in .describe())
+    stats_df.loc['range'] = df[numerical_cols].max() - df[numerical_cols].min()
+    
+    # Rename '50%' to 'median' to match the requirement's wording
+    stats_df = stats_df.rename(index={'50%': 'median'})
+    
+    # Reorder the rows to be more logical and match the requirement
+    new_order = [
+        'count', 'mean', 'median', 'std', 'variance', 
+        'min', '25%', '75%', 'max', 'range'
+    ]
+    stats_df = stats_df.reindex(new_order)
+    
+    return stats_df

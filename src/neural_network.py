@@ -1,0 +1,136 @@
+import numpy as np
+from src.activations import sigmoid, relu, sigmoid_derivative, relu_derivative
+
+class NeuralNetwork:
+    """
+    Implements a [N, 10, 1] neural network from scratch.
+    """
+    
+    def __init__(self, input_size, hidden_size=10, output_size=1):
+        """
+        Initializes the network parameters (weights and biases).
+        
+        N (input_size): Number of features (13 for your dataset)
+        hidden_size: 10 (as required by the project)
+        output_size: 1 (as required by the project)
+        """
+        print(f"Initializing Neural Network with architecture: [{input_size}, {hidden_size}, {output_size}]")
+        
+        # We'll store parameters in a dictionary
+        self.params = {}
+        
+        # Initialize weights with small random numbers to break symmetry
+        # Initialize biases to zero
+        # np.random.randn(...) * 0.01 is a common practice
+        
+        # Layer 1 (Hidden)
+        self.params['W1'] = np.random.randn(input_size, hidden_size) * 0.01
+        self.params['b1'] = np.zeros((1, hidden_size))
+        
+        # Layer 2 (Output)
+        self.params['W2'] = np.random.randn(hidden_size, output_size) * 0.01
+        self.params['b2'] = np.zeros((1, output_size))
+        
+        self.input_size = input_size
+
+    def forward_pass(self, X):
+        """
+        Implements the forward pass subroutine required by the project.
+        X: Input data (batch_size, num_features)
+        
+        Returns:
+        A2: The final output (prediction)
+        cache: A dictionary storing all intermediate values (Z1, A1, Z2, A2)
+               needed for backpropagation.
+        """
+        
+        # Retrieve parameters
+        W1, b1 = self.params['W1'], self.params['b1']
+        W2, b2 = self.params['W2'], self.params['b2']
+        
+        # --- Layer 1 (Hidden Layer) ---
+        # Linear step
+        Z1 = np.dot(X, W1) + b1
+        # Activation step (ReLU)
+        A1 = relu(Z1)
+        
+        # --- Layer 2 (Output Layer) ---
+        # Linear step
+        Z2 = np.dot(A1, W2) + b2
+        # Activation step (Sigmoid)
+        A2 = sigmoid(Z2)
+        
+        # Store values in cache for backpropagation
+        cache = {
+            "Z1": Z1,
+            "A1": A1,
+            "Z2": Z2,
+            "A2": A2
+        }
+        
+        return A2, cache
+    
+    def backward_pass(self, X, Y, cache):
+        """
+        Implements the backward pass subroutine required by the project.
+        Computes the gradients for all weights and biases.
+        
+        X: Input data (batch_size, num_features)
+        Y: True labels (batch_size, 1)
+        cache: The dictionary of (Z1, A1, Z2, A2) from the forward pass.
+        """
+        
+        # Get parameters and activations from cache
+        W1, W2 = self.params['W1'], self.params['W2']
+        A1, A2 = cache['A1'], cache['A2']
+        Z1, Z2 = cache['Z1'], cache['Z2']
+        
+        # Get the number of samples in the batch
+        m = X.shape[0]
+        
+        # Store gradients in a new dictionary
+        self.grads = {}
+        
+        # --- Layer 2 (Output Layer) ---
+        # Backpropagation starts here
+        
+        # For binary cross-entropy loss with a sigmoid activation,
+        # the gradient of the cost w.r.t Z2 is simply (A2 - Y).
+        dZ2 = A2 - Y
+        
+        # Gradient for W2
+        self.grads['dW2'] = (1/m) * np.dot(A1.T, dZ2)
+        # Gradient for b2
+        self.grads['db2'] = (1/m) * np.sum(dZ2, axis=0, keepdims=True)
+        
+        # Gradient for A1 (to pass to the next layer)
+        dA1 = np.dot(dZ2, W2.T)
+        
+        # --- Layer 1 (Hidden Layer) ---
+        
+        # Gradient for Z1 (using the ReLU derivative)
+        dZ1 = relu_derivative(dA1, Z1)
+        
+        # Gradient for W1
+        self.grads['dW1'] = (1/m) * np.dot(X.T, dZ1)
+        # Gradient for b1
+        self.grads['db1'] = (1/m) * np.sum(dZ1, axis=0, keepdims=True)
+
+    def update_parameters(self, learning_rate):
+        """
+        Updates the network's weights and biases using gradient descent.
+        This is the second part of the backward pass subroutine.
+        """
+        
+        # Retrieve parameters and gradients
+        W1, b1 = self.params['W1'], self.params['b1']
+        W2, b2 = self.params['W2'], self.params['b2']
+        
+        dW1, db1 = self.grads['dW1'], self.grads['db1']
+        dW2, db2 = self.grads['dW2'], self.grads['db2']
+        
+        # Update rule for gradient descent
+        self.params['W1'] = W1 - learning_rate * dW1
+        self.params['b1'] = b1 - learning_rate * db1
+        self.params['W2'] = W2 - learning_rate * dW2
+        self.params['b2'] = b2 - learning_rate * db2

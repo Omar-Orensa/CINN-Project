@@ -1,5 +1,11 @@
-from src.preprocessing import load_cleveland_data, get_feature_summary, handle_missing_values
-from src import visualizations
+# Import all your functions
+from src.preprocessing import (
+    load_cleveland_data, get_feature_summary, 
+    handle_missing_values, get_numerical_statistics
+)
+from src import visualizations 
+from src.neural_network import NeuralNetwork
+import numpy as np
 
 # This is the main part of your script
 if __name__ == "__main__":
@@ -24,10 +30,13 @@ if __name__ == "__main__":
     print("\n--- Feature Summary (After Cleaning) ---")
     print(summary_table_clean)
 
-    # --- Requirement : Visual Data Exploration ---
+    # --- Requirement 2c: Statistical Characterization --- # <-- NEW SECTION
+    stats_table = get_numerical_statistics(df_clean)
+    print("\n--- Statistical Characterization of Numerical Data ---")
+    print(stats_table.round(3)) # .round(3) for cleaner printing
+    
+    # --- Requirement 2b: Visual Data Exploration ---
     print("\nGenerating visual data exploration plots...")
-
-    # We pass 'df_clean' to all of them.
     
     # 1. Bar Graph: Target Distribution (Updated save path)
     visualizations.plot_target_distribution(
@@ -49,3 +58,29 @@ if __name__ == "__main__":
         target_col='target', output_file='plots/scatter_plots.png')
     
     print(f"\nVisualizations saved to the '{'plots/'}' folder.")
+
+    # --- Section 3: Model Implementation (Test) ---
+    print("\n--- Testing Neural Network Initialization and Forward Pass ---")
+    
+    # N must be the number of features, which is 13
+    # We get this by counting columns in our clean data, minus the 'target'
+    N_features = len(df_clean.columns) - 1
+    
+    # 1. Initialize the network
+    # We use N_features (13), 10 hidden, 1 output
+    nn = NeuralNetwork(input_size=N_features, hidden_size=10, output_size=1)
+    
+    # 2. Create a dummy batch of data (e.g., 5 samples)
+    # Shape should be (batch_size, N_features)
+    dummy_batch = np.random.rand(5, N_features)
+    
+    # 3. Perform a forward pass
+    print(f"Running forward pass on dummy batch of shape {dummy_batch.shape}...")
+    try:
+        predictions, cache = nn.forward_pass(dummy_batch)
+        print("Forward pass successful.")
+        print("Predictions output shape:", predictions.shape)
+        print("Sample predictions:\n", predictions)
+    except Exception as e:
+        print(f"\n--- ERROR during forward pass ---")
+        print(e)
