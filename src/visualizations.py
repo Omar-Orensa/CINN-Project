@@ -112,3 +112,42 @@ def plot_scatter_plots(df, x_col, y_col_list, target_col, output_file):
     plt.tight_layout()
     plt.savefig(output_file)
     plt.close()
+
+def plot_training_history(history, output_file):
+    """
+    Generates two plots:
+    1. Training & Validation Loss vs. Epochs
+    2. Training & Validation Accuracy vs. Epochs
+    This fulfills the 'Graphical Reporting' requirement.
+    """
+    print(f"Generating training history plots... saving to {output_file}")
+    
+    # Create a DataFrame from the history dictionary for easy plotting
+    history_df = pd.DataFrame(history)
+    
+    # Get the number of epochs
+    epochs = range(1, len(history_df) + 1)
+    
+    # Create a 2x1 subplot
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 16), sharex=True)
+    
+    # --- Plot 1: Loss vs. Epochs ---
+    ax1.plot(epochs, history_df['train_loss'], 'o-', label='Training Loss', color='#4C72B0')
+    ax1.plot(epochs, history_df['val_loss'], 'o-', label='Validation Loss', color='#C44E52')
+    ax1.set_title('Training and Validation Loss', fontsize=18, weight='bold')
+    ax1.set_ylabel('Loss (BCE)', fontsize=14)
+    ax1.legend(fontsize=12)
+    ax1.grid(True)
+    
+    # --- Plot 2: Accuracy vs. Epochs ---
+    ax2.plot(epochs, history_df['train_acc'], 'o-', label='Training Accuracy', color='#4C72B0')
+    ax2.plot(epochs, history_df['val_acc'], 'o-', label='Validation Accuracy', color='#C44E52')
+    ax2.set_title('Training and Validation Accuracy', fontsize=18, weight='bold')
+    ax2.set_xlabel('Epoch', fontsize=14)
+    ax2.set_ylabel('Accuracy (%)', fontsize=14)
+    ax2.legend(fontsize=12)
+    ax2.grid(True)
+    
+    plt.tight_layout()
+    plt.savefig(output_file)
+    plt.close()

@@ -1,19 +1,29 @@
-# Import all your functions
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+# Import all our custom modules
 from src.preprocessing import (
     load_cleveland_data, get_feature_summary, 
     handle_missing_values, get_numerical_statistics
 )
-from src import visualizations 
+from src import visualizations
 from src.neural_network import NeuralNetwork
-import numpy as np
+from src.metrics import error_calculation, calculate_accuracy
 
 # This is the main part of your script
 if __name__ == "__main__":
     
+    # --- Hyperparameters ---
+    # You can tune these
+    LEARNING_RATE = 0.01
+    EPOCHS = 100  # Project minimum is 10, but 100+ is better
+    BATCH_SIZE = 100 # Project requirement
+    
     # --- Section 1 & 2: Dataset Selection and Understanding ---
     print("Running preprocessing steps...")
 
-    # 1. Load the data (Updated file path)
+    # 1. Load the data
     DATA_FILE = 'data/cleveland.data' 
     df = load_cleveland_data(DATA_FILE)
     
@@ -30,57 +40,96 @@ if __name__ == "__main__":
     print("\n--- Feature Summary (After Cleaning) ---")
     print(summary_table_clean)
 
-    # --- Requirement 2c: Statistical Characterization --- # <-- NEW SECTION
+    print("\n--- Checking for Duplicate Rows ---")
+    
+    # 1. Count duplicate rows
+    duplicate_count = df_clean.duplicated().sum()
+    print(f"   > Found {duplicate_count} duplicate rows.")
+    
+    # 2. Remove duplicates if any exist
+    if duplicate_count > 0:
+        df_clean = df_clean.drop_duplicates(keep='first').reset_index(drop=True)
+        print(f"   > Duplicates removed. New total samples: {len(df_clean)}")
+
+
+    # 5. Statistical Characterization
     stats_table = get_numerical_statistics(df_clean)
     print("\n--- Statistical Characterization of Numerical Data ---")
-    print(stats_table.round(3)) # .round(3) for cleaner printing
+    print(stats_table.round(3))
     
-    # --- Requirement 2b: Visual Data Exploration ---
+    # 6. Visual Data Exploration
     print("\nGenerating visual data exploration plots...")
-    
-    # 1. Bar Graph: Target Distribution (Updated save path)
     visualizations.plot_target_distribution(
         df_clean, 'target', 'plots/target_distribution.png')
-    
-    # 2. Histograms: Key numerical features (Updated save path)
     hist_columns = ['age', 'trestbps', 'chol', 'thalach', 'oldpeak']
     visualizations.plot_feature_histograms(
         df_clean, hist_columns, 'plots/feature_histograms.png')
-    
-    # 3. Heatmap: All feature correlations (Updated save path)
     visualizations.plot_correlation_heatmap(
         df_clean, 'plots/correlation_heatmap.png')
-    
-    # 4. Scatter Plots: Key relationships (Updated save path)
     scatter_y_cols = ['thalach', 'chol', 'trestbps']
     visualizations.plot_scatter_plots(
         df_clean, x_col='age', y_col_list=scatter_y_cols, 
         target_col='target', output_file='plots/scatter_plots.png')
-    
     print(f"\nVisualizations saved to the '{'plots/'}' folder.")
 
-    # --- Section 3: Model Implementation (Test) ---
-    print("\n--- Testing Neural Network Initialization and Forward Pass ---")
+    # --- Section 3: Data Partitioning & Scaling ---
+    print("\n--- Partitioning and Scaling Data ---")
+
+    # 1. Separate features (X) and target (y)
+    X = df_clean.drop('target', axis=1)
+    y = df_clean['target']
+    y = y.values.reshape(-1, 1) # Reshape for calculations
+
+    # 2. Split into 70% Train and 30% (Val + Test)
+    X_train, X_temp, y_train, y_temp = train_test_split(
+        X, y, test_size=0.3, random_state=42, stratify=y
+    )
+    # 3. Split the 30% into 20% Validation and 10% Test
+    X_val, X_test, y_val, y_test = train_test_split(
+        X_temp, y_temp, test_size=(10/30), random_state=42, stratify=y_temp
+    )
+
+    # 4. Scale the data
+    scaler = StandardScaler()
+    X_train = scaler.fit_transform(X_train)
+    X_val = scaler.transform(X_val)
+    X_test = scaler.transform(X_test)
+
+    print(f"   > Total samples: {len(X)}")
+    print(f"   > Training set:  {X_train.shape} (70%)")
+    print(f"   > Validation set: {X_val.shape} (20%)")
+    print(f"   > Test set:      {X_test.shape} (10%)")
     
-    # N must be the number of features, which is 13
-    # We get this by counting columns in our clean data, minus the 'target'
-    N_features = len(df_clean.columns) - 1
+    # --- Section 3: Model Implementation and Training ---
     
     # 1. Initialize the network
-    # We use N_features (13), 10 hidden, 1 output
+    N_features = X_train.shape[1]
     nn = NeuralNetwork(input_size=N_features, hidden_size=10, output_size=1)
+
+    # 2. Train the network
+    history = nn.train(
+        X_train, y_train, 
+        X_val, y_val, 
+        epochs=EPOCHS, 
+        learning_rate=LEARNING_RATE,
+        batch_size=BATCH_SIZE
+    )
+
+    # --- Section 3: Reporting & Visualization ---
+    print("\n--- Generating Final Training Plots ---")
+    visualizations.plot_training_history(history, 'plots/training_history.png')
+    print(f"Training history plots saved to '{'plots/'}'.")
+
+    # --- Section 3: Final Testing ---
+    print("\n--- Final Model Evaluation on Test Set ---")
     
-    # 2. Create a dummy batch of data (e.g., 5 samples)
-    # Shape should be (batch_size, N_features)
-    dummy_batch = np.random.rand(5, N_features)
+    # 1. Run the "Testing Function"
+    test_preds, _ = nn.forward_pass(X_test)
+    _, test_loss = nn.evaluate(X_test, y_test)
+    test_accuracy = calculate_accuracy(test_preds, y_test)
     
-    # 3. Perform a forward pass
-    print(f"Running forward pass on dummy batch of shape {dummy_batch.shape}...")
-    try:
-        predictions, cache = nn.forward_pass(dummy_batch)
-        print("Forward pass successful.")
-        print("Predictions output shape:", predictions.shape)
-        print("Sample predictions:\n", predictions)
-    except Exception as e:
-        print(f"\n--- ERROR during forward pass ---")
-        print(e)
+    # 2. Report final results
+    print(f"   > Final Test Loss: {test_loss:.4f}")
+    print(f"   > Final Test Accuracy: {test_accuracy:.2f}%")
+
+    print("\n--- Project Pipeline Complete ---")

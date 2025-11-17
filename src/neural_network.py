@@ -1,6 +1,6 @@
 import numpy as np
 from src.activations import sigmoid, relu, sigmoid_derivative, relu_derivative
-
+from src.metrics import error_calculation, calculate_accuracy
 class NeuralNetwork:
     """
     Implements a [N, 10, 1] neural network from scratch.
@@ -134,3 +134,104 @@ class NeuralNetwork:
         self.params['b1'] = b1 - learning_rate * db1
         self.params['W2'] = W2 - learning_rate * dW2
         self.params['b2'] = b2 - learning_rate * db2
+
+    def evaluate(self, X_set, Y_set):
+        """
+        Evaluates the network's performance on a given dataset (e.g., validation or test).
+        This single function fulfills the requirements for both the
+        "Validation Function" and "Testing Function" by returning
+        the error vector and aggregated error.
+        
+        X_set: The input features for the validation/test set.
+        Y_set: The true labels for the validation/test set.
+        
+        Returns:
+        error_vector: The sample-wise BCE loss.
+        agg_error: The aggregated loss (mean BCE).
+        """
+        
+        # 1. Perform a forward pass to get predictions
+        # We don't need the cache here since we're not backpropagating
+        predictions, _ = self.forward_pass(X_set)
+        
+        # 2. Compute the error vector and aggregated error
+        error_vector, agg_error = error_calculation(predictions, Y_set)
+        
+        # 3. Return the values as required by the PDF
+        return error_vector, agg_error
+    
+    def train(self, X_train, y_train, X_val, y_val, epochs, learning_rate, batch_size=100):
+        """
+        Implements the main training loop as required by the project.
+        - Loops for 'epochs'
+        - Divides training data into 'batches'
+        - Performs forward/backward pass for each batch
+        - Validates the model after each epoch
+        
+        Returns:
+        A history dictionary containing lists of metrics for plotting.
+        """
+        print(f"--- Starting Training ---")
+        print(f"Epochs: {epochs}, Learning Rate: {learning_rate}, Batch Size: {batch_size}")
+        
+        # history will store our metrics for plotting
+        history = {
+            'train_loss': [],
+            'val_loss': [],
+            'train_acc': [],
+            'val_acc': []
+        }
+        
+        num_samples = X_train.shape[0]
+        
+        # --- Epoch Loop ---
+        for epoch in range(1, epochs + 1):
+            
+            # --- Shuffle training data ---
+            # This is crucial for mini-batch gradient descent
+            permutation = np.random.permutation(num_samples)
+            X_train_shuffled = X_train[permutation]
+            y_train_shuffled = y_train[permutation]
+            
+            # --- Batching Loop ---
+            # As required, batch size is 100
+            for i in range(0, num_samples, batch_size):
+                # Get the mini-batch
+                X_batch = X_train_shuffled[i : i + batch_size]
+                y_batch = y_train_shuffled[i : i + batch_size]
+                
+                # --- Training Procedure for the batch ---
+                # 1. Forward Pass
+                predictions, cache = self.forward_pass(X_batch)
+                
+                # 2. Backward Pass (Compute Gradients)
+                self.backward_pass(X_batch, y_batch, cache)
+                
+                # 3. Update Parameters
+                self.update_parameters(learning_rate)
+
+            # --- End of Epoch: Validation and Reporting ---
+            
+            # 1. Get metrics for the FULL training set
+            train_preds, _ = self.forward_pass(X_train)
+            _, train_loss = self.evaluate(X_train, y_train)
+            train_acc = calculate_accuracy(train_preds, y_train)
+            
+            # 2. Get metrics for the validation set
+            val_preds, _ = self.forward_pass(X_val)
+            _, val_loss = self.evaluate(X_val, y_val)
+            val_acc = calculate_accuracy(val_preds, y_val)
+            
+            # 3. Store metrics in history
+            history['train_loss'].append(train_loss)
+            history['val_loss'].append(val_loss)
+            history['train_acc'].append(train_acc)
+            history['val_acc'].append(val_acc)
+            
+            # 4. Print epoch results (for tabular reporting)
+            print(f"Epoch {epoch:02}/{epochs} | "
+                  f"Train Loss: {train_loss:.4f} | Train Acc: {train_acc:.2f}% | "
+                  f"Val Loss: {val_loss:.4f} | Val Acc: {val_acc:.2f}%")
+
+        print("--- Training Complete ---")
+        return history
