@@ -1,102 +1,76 @@
 import pandas as pd
-import re # We need the regular expression library
+import numpy as np
+from sklearn.preprocessing import LabelEncoder
 
-# These are the 14 attribute names from heart-disease.names
-COLUMN_NAMES = [
-    'age',
-    'sex',
-    'cp',  # chest pain type
-    'trestbps',  # resting blood pressure
-    'chol',  # serum cholestoral in mg/dl
-    'fbs',  # fasting blood sugar > 120 mg/dl
-    'restecg',  # resting electrocardiographic results
-    'thalach',  # maximum heart rate achieved
-    'exang',  # exercise induced angina
-    'oldpeak',  # ST depression induced by exercise
-    'slope',  # the slope of the peak exercise ST segment
-    'ca',  # number of major vessels (0-3) colored by flourosopy
-    'thal',  # 3 = normal; 6 = fixed defect; 7 = reversable defect
-    'target'  # the diagnosis of heart disease (0-4)
-]
-
-# These are the 0-based indices of the 14 attributes
-# in the 76-attribute raw file.
-# (e.g., 'age' is the 3rd item, so its index is 2)
-COLUMN_INDICES = [2, 3, 8, 9, 11, 15, 18, 31, 37, 39, 40, 43, 50, 57]
-
-def load_cleveland_data(filepath):
+def load_firewall_data(filepath):
     """
-    Loads the raw, multi-line 76-attribute data file.
-    It parses the file manually because it's not a proper CSV
-    and is separated by the word 'name'.
+    Loads the Internet Firewall dataset (log2.csv).
+    
+    Performs:
+    1. CSV Loading.
+    2. Column Name Cleaning (removes spaces and parentheses).
+    3. Label Encoding for the target 'Action' column (allow/deny/drop/reset-both -> 0/1/2/3).
     """
     try:
-        with open(filepath, 'r', encoding='latin1') as f:
-            file_content = f.read()
+        df = pd.read_csv(filepath)
     except FileNotFoundError:
         print(f"Error: The file '{filepath}' was not found.")
-        return pd.DataFrame() # Return empty DataFrame
-    except Exception as e:
-        print(f"Error reading file: {e}")
         return pd.DataFrame()
 
-    # Each record is separated by 'name' followed by whitespace
-    records = re.split(r'name\s*', file_content)
+    # --- Clean Column Names ---
+    # Change "Source Port" to "Source_Port", "Elapsed Time (sec)" to "Elapsed_Time_sec"
+    df.columns = [c.replace(' ', '_').replace('(', '').replace(')', '') for c in df.columns]
     
-    processed_data = []
+    # --- Multi-Class Encoding ---
+    # The 'Action' column contains strings. We need integers for the neural network.
+    le = LabelEncoder()
+    df['Action'] = le.fit_transform(df['Action'])
     
-    # Iterate over each record string
-    for record_str in records:
-        # Clean the string: replace newlines with spaces and strip whitespace
-        record_str_clean = record_str.replace('\n', ' ').strip()
-        
-        # Split the clean string by one or more spaces
-        attributes = re.split(r'\s+', record_str_clean)
-        
-        # We need at least 58 attributes to get all our data
-        if len(attributes) >= 58:
-            try:
-                # Extract the 14 required values by their index
-                extracted_values = [attributes[i] for i in COLUMN_INDICES]
-                processed_data.append(extracted_values)
-            except IndexError:
-                # This will skip any malformed record fragments (like at the end)
-                continue
+    # Print the mapping so you know which integer represents which class
+    # e.g., {0: 'allow', 1: 'deny', ...}
+    mapping = dict(zip(le.transform(le.classes_), le.classes_))
+    print("Target Class Mapping:", mapping)
     
-    # Create the DataFrame
-    df = pd.DataFrame(processed_data, columns=COLUMN_NAMES)
-    
-    # The file uses '?', '-9', and '-9.0' for missing data.
-    # We must replace all of them with pandas' standard NaN.
-    df = df.replace(['?', '-9', '-9.0'], pd.NA)
-    
-    # Convert all columns to numeric, as they are all strings now
-    for col in df.columns:
-        # 'coerce' will turn any conversion errors into NaN
-        df[col] = pd.to_numeric(df[col], errors='coerce')
-        
-    # Drop any rows that are completely empty
-    df = df.dropna(how='all')
-    
-    # The 'target' column (num) has values 0-4.
-    # For binary classification, we change 1, 2, 3, 4 to just '1' (has disease)
-    df['target'] = df['target'].apply(lambda x: 1 if x > 0 else 0)
-
-    # Convert columns with missing values to float for compatibility
-    # (Pandas needs float to store NaN in numeric columns)
-    for col in ['ca', 'thal']:
-        df[col] = df[col].astype(float)
-        
     return df
 
-# --- Requirement 2: Data Understanding and Preprocessing ---
+def handle_missing_values(df):
+    """
+    Handles missing (NaN) values by imputing them.
+    
+    Strategy: Imputation with MEDIAN.
+    Justification: Firewall data (bytes, packets, ports) often has skewed 
+    distributions or outliers. The median is robust to outliers.
+    """
+    df_clean = df.copy()
+    
+    print("Handling missing values...")
+    
+    # Check which columns have missing values
+    missing_cols = df_clean.columns[df_clean.isnull().any()].tolist()
+    
+    if not missing_cols:
+        print("  > No missing values found (Dataset is clean).")
+        return df_clean
+
+    for col in missing_cols:
+        # Calculate median (pandas automatically skips NaNs)
+        median_val = df_clean[col].median()
+        
+        # Count how many are missing
+        missing_count = df_clean[col].isnull().sum()
+        
+        # Fill NaNs with the median
+        df_clean[col] = df_clean[col].fillna(median_val)
+        
+        print(f"  > Filled {col} ({missing_count} missing) with median: {median_val}")
+        
+    print("Missing values handled.")
+    return df_clean
 
 def get_feature_summary(df):
     """
-    Generates the 'Features Identification and Summary' table.
+    Generates the 'Features Identification and Summary' table required by the project.
     """
-    
-    # Create a list to hold data for our summary table
     summary_data = []
     
     for col in df.columns:
@@ -106,75 +80,85 @@ def get_feature_summary(df):
             'Total Values': len(df[col]),
             'Unique Values': df[col].nunique(),
             'Missing (Null) Values': df[col].isnull().sum(),
-            'Sample Value': df[col].iloc[0] # Get a representative sample 
+            'Sample Value': df[col].iloc[0] # Get a representative sample
         })
     
-    # Convert the list of dictionaries to a DataFrame for nice printing
+    # Convert to DataFrame for nice printing
     summary_df = pd.DataFrame(summary_data)
-    
-    # Set 'Feature' as the index for a cleaner table
     summary_df = summary_df.set_index('Feature')
     
     return summary_df
-def handle_missing_values(df):
-    """
-    Handles missing (NaN) values in the DataFrame by imputing them.
-    - Numerical columns ('age', 'oldpeak', 'chol') are filled with the median.
-    - Categorical columns ('restecg', 'slope', 'ca', 'thal') 
-      are filled with the mode.
-    """
-    # Create a copy to avoid changing the original DataFrame
-    df_clean = df.copy()
-    
-    print("Handling missing values...")
-    
-    # Impute numerical columns with MEDIAN
-    # CORRECTED: Added 'chol'
-    for col in ['age', 'oldpeak', 'chol']:
-        if df_clean[col].isnull().sum() > 0: # Only impute if missing
-            median_val = df_clean[col].median()
-            df_clean[col] = df_clean[col].fillna(median_val)
-            print(f"  > Filled {col} with median: {median_val}")
-
-    # Impute categorical columns with MODE
-    # CORRECTED: Only includes columns that actually have missing values
-    for col in ['restecg', 'slope', 'ca', 'thal']:
-        if df_clean[col].isnull().sum() > 0: # Only impute if missing
-            # .mode()[0] gets the most frequent value
-            mode_val = df_clean[col].mode()[0]
-            df_clean[col] = df_clean[col].fillna(mode_val)
-            print(f"  > Filled {col} with mode: {mode_val}")
-            
-    print("Missing values handled.")
-    return df_clean
 
 def get_numerical_statistics(df):
     """
-    Computes and reports descriptive statistics for numerical features
-    as required by the project.
+    Computes descriptive statistics for numerical features including
+    mean, median, std, variance, and range.
     """
-    print("Computing descriptive statistics for numerical features...")
+    print("Computing descriptive statistics...")
     
-    # Define the features that are semantically numerical (not categories)
-    numerical_cols = ['age', 'trestbps', 'chol', 'thalach', 'oldpeak']
+    # All columns in this dataset are numerical (after encoding Action)
+    feature_cols = [c for c in df.columns if c != 'Action']
     
-    # Use .describe() to get most of the stats (mean, std, min, max, 50%(median))
-    stats_df = df[numerical_cols].describe()
+    # Use describe() for standard stats
+    stats_df = df[feature_cols].describe()
     
-    # Add variance (which isn't in .describe())
-    stats_df.loc['variance'] = df[numerical_cols].var()
+    # Add Variance and Range (not in describe())
+    stats_df.loc['variance'] = df[feature_cols].var()
+    stats_df.loc['range'] = df[feature_cols].max() - df[feature_cols].min()
     
-    # Add range (which isn't in .describe())
-    stats_df.loc['range'] = df[numerical_cols].max() - df[numerical_cols].min()
-    
-    # Rename '50%' to 'median' to match the requirement's wording
+    # Rename 50% to median
     stats_df = stats_df.rename(index={'50%': 'median'})
     
-    # Reorder the rows to be more logical and match the requirement
-    new_order = [
-        'count', 'mean', 'median', 'std', 'variance', 
-        'min', '25%', '75%', 'max', 'range'
-    ]
+    # Reorder for clarity
+    new_order = ['count', 'mean', 'median', 'std', 'variance', 'min', '25%', '75%', 'max', 'range']
     stats_df = stats_df.reindex(new_order)
     
     return stats_df
+
+def balance_data(df, target_col='Action', target_count=20000):
+    """
+    Balances the dataset using a Hybrid Strategy:
+    - Majority classes (> target_count) are UNDERSAMPLED (rows removed).
+    - Minority classes (< target_count) are OVERSAMPLED (rows duplicated).
+    
+    Args:
+        df: Input DataFrame.
+        target_col: The column containing class labels.
+        target_count: The desired number of samples per class. 
+                      20,000 is a good balance for this specific dataset.
+    """
+    print(f"Balancing dataset classes to {target_count} samples each...")
+    
+    # 1. Get the class counts
+    class_counts = df[target_col].value_counts()
+    print(f"  > Original counts:\n{class_counts}")
+    
+    # 2. Separate and Resample
+    balanced_dfs = []
+    
+    for class_label in class_counts.index:
+        class_df = df[df[target_col] == class_label]
+        current_count = len(class_df)
+        
+        if current_count > target_count:
+            # UNDERSAMPLE: Randomly remove rows without replacement
+            # This speeds up training by reducing the huge Class 0
+            resampled_df = class_df.sample(n=target_count, replace=False, random_state=42)
+            print(f"  > Class {class_label}: Undersampled {current_count} -> {target_count}")
+            
+        elif current_count < target_count:
+            # OVERSAMPLE: Randomly duplicate rows
+            # This fixes the invisible Class 3
+            resampled_df = class_df.sample(n=target_count, replace=True, random_state=42)
+            print(f"  > Class {class_label}: Oversampled {current_count} -> {target_count}")
+            
+        else:
+            resampled_df = class_df
+            
+        balanced_dfs.append(resampled_df)
+            
+    # 3. Combine and Shuffle
+    df_balanced = pd.concat(balanced_dfs).sample(frac=1, random_state=42).reset_index(drop=True)
+    
+    print(f"  > New total samples: {len(df_balanced)}")
+    return df_balanced

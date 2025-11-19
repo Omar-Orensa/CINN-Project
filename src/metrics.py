@@ -1,51 +1,41 @@
 import numpy as np
 
+def one_hot_encode(y, num_classes):
+    """Helper to convert integer labels (0, 1, 2) to one-hot vectors."""
+    m = y.shape[0]
+    one_hot = np.zeros((m, num_classes))
+    for i in range(m):
+        one_hot[i, int(y[i])] = 1
+    return one_hot
+
 def error_calculation(Y_pred, Y_true):
     """
-    Computes the Binary Cross-Entropy (BCE) loss.
-    This fulfills the 'Error Calculation Function' requirement.
-    
-    Y_pred (A2): The sigmoid predictions from the output layer.
-    Y_true (Y): The true labels (0 or 1).
+    Computes Categorical Cross-Entropy Loss.
+    Y_pred: Softmax probabilities (batch_size, 4)
+    Y_true: Integer labels (batch_size, 1) -> e.g., [0, 2, 1, ...]
     """
-    
-    # Get the number of samples
     m = Y_true.shape[0]
-    
-    # --- Epsilon trick to prevent log(0) ---
-    # We must "clip" the predictions to avoid values of exactly 0 or 1,
-    # which would cause np.log(0) = -infinity.
     epsilon = 1e-9
     Y_pred_clipped = np.clip(Y_pred, epsilon, 1 - epsilon)
     
-    # 1. Error Vector (Sample-wise BCE Loss)
-    # This is the formula: - (y*log(p) + (1-y)*log(1-p))
-    error_vector = - (Y_true * np.log(Y_pred_clipped) + 
-                      (1 - Y_true) * np.log(1 - Y_pred_clipped))
+    # For each sample, pick the probability corresponding to the true class
+    # This is effectively: log(probability_of_correct_class)
+    correct_logprobs = -np.log(Y_pred_clipped[range(m), Y_true.flatten().astype(int)])
     
-    # 2. Aggregated Error (Mean BCE Loss)
-    # This is the average loss over the whole batch
-    aggregated_error = (1 / m) * np.sum(error_vector)
+    aggregated_error = np.sum(correct_logprobs) / m
     
-    return error_vector, aggregated_error
+    # Return the vector of errors and the mean
+    return correct_logprobs, aggregated_error
 
 def calculate_accuracy(Y_pred, Y_true):
     """
-    Computes the classification accuracy.
-    This fulfills the 'Accuracy Evaluation Function' requirement.
-    
-    Y_pred (A2): The sigmoid predictions (probabilities) from the output layer.
-    Y_true (Y): The true labels (0 or 1).
+    Computes accuracy for multi-class.
     """
+    # Get the class with the highest probability (argmax)
+    predicted_classes = np.argmax(Y_pred, axis=1)
     
-    # Convert probabilities to binary class predictions
-    # A prediction > 0.5 is class 1, otherwise class 0
-    Y_pred_labels = (Y_pred > 0.5).astype(int)
+    # Compare with true labels (flatten Y_true to match shape)
+    correct_predictions = np.sum(predicted_classes == Y_true.flatten())
     
-    # Compare predictions to true labels
-    correct_predictions = np.sum(Y_pred_labels == Y_true)
-    
-    # Calculate accuracy as a percentage
     accuracy = (correct_predictions / Y_true.shape[0]) * 100
-    
     return accuracy

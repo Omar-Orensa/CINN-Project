@@ -38,3 +38,14 @@ def relu_derivative(dA, Z):
     # When Z <= 0, the gradient is 0
     dZ[Z <= 0] = 0
     return dZ
+
+def softmax(Z):
+    """
+    Computes the Softmax activation for multi-class classification.
+    Z: numpy array of shape (batch_size, num_classes)
+    """
+    # Shift Z for numerical stability (subtract max from each row)
+    Z_shifted = Z - np.max(Z, axis=1, keepdims=True)
+    exp_Z = np.exp(Z_shifted)
+    A = exp_Z / np.sum(exp_Z, axis=1, keepdims=True)
+    return A

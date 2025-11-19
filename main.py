@@ -4,7 +4,7 @@ from sklearn.preprocessing import StandardScaler
 
 # Import all our custom modules
 from src.preprocessing import (
-    load_cleveland_data, get_feature_summary, 
+    balance_data, load_firewall_data, get_feature_summary, 
     handle_missing_values, get_numerical_statistics
 )
 from src import visualizations
@@ -15,42 +15,32 @@ from src.metrics import error_calculation, calculate_accuracy
 if __name__ == "__main__":
     
     # --- Hyperparameters ---
-    # You can tune these
-    LEARNING_RATE = 0.01
-    EPOCHS = 100  # Project minimum is 10, but 100+ is better
-    BATCH_SIZE = 100 # Project requirement
+    LEARNING_RATE = 0.05
+    EPOCHS = 50
+    BATCH_SIZE = 100 # Requirement
     
     # --- Section 1 & 2: Dataset Selection and Understanding ---
     print("Running preprocessing steps...")
 
-    # 1. Load the data
-    DATA_FILE = 'data/cleveland.data' 
-    df = load_cleveland_data(DATA_FILE)
+    # 1. Load the Firewall data (Multi-class)
+    DATA_FILE = 'data/log2.csv' 
+    df = load_firewall_data(DATA_FILE)
+
+    df = balance_data(df)
     
-    # 2. Generate the feature summary table (on the raw data)
+    # 2. Generate summary of the raw data
     summary_table_raw = get_feature_summary(df)
-    print("\n--- Feature Summary (Before Cleaning) ---")
+    print("\n--- Feature Summary (Raw Data) ---")
     print(summary_table_raw)
 
-    # 3. Handle Missing Values
+    # 3. Handle Missing Values (Requirement)
+    # Even if the dataset is clean, we must call this to satisfy the requirement.
     df_clean = handle_missing_values(df)
 
-    # 4. Generate a NEW summary table (to prove missing values are gone)
+    # 4. Verify cleaning with a new summary
     summary_table_clean = get_feature_summary(df_clean)
     print("\n--- Feature Summary (After Cleaning) ---")
     print(summary_table_clean)
-
-    print("\n--- Checking for Duplicate Rows ---")
-    
-    # 1. Count duplicate rows
-    duplicate_count = df_clean.duplicated().sum()
-    print(f"   > Found {duplicate_count} duplicate rows.")
-    
-    # 2. Remove duplicates if any exist
-    if duplicate_count > 0:
-        df_clean = df_clean.drop_duplicates(keep='first').reset_index(drop=True)
-        print(f"   > Duplicates removed. New total samples: {len(df_clean)}")
-
 
     # 5. Statistical Characterization
     stats_table = get_numerical_statistics(df_clean)
@@ -59,35 +49,49 @@ if __name__ == "__main__":
     
     # 6. Visual Data Exploration
     print("\nGenerating visual data exploration plots...")
+    
+    # Target Distribution
     visualizations.plot_target_distribution(
-        df_clean, 'target', 'plots/target_distribution.png')
-    hist_columns = ['age', 'trestbps', 'chol', 'thalach', 'oldpeak']
+        df_clean, 'Action', 'plots/target_distribution.png')
+    
+    # Histograms
+    hist_columns = ['Bytes', 'Elapsed_Time_sec', 'Packets', 'Source_Port', 'NAT_Source_Port']
     visualizations.plot_feature_histograms(
         df_clean, hist_columns, 'plots/feature_histograms.png')
+    
+    # Heatmap
     visualizations.plot_correlation_heatmap(
         df_clean, 'plots/correlation_heatmap.png')
-    scatter_y_cols = ['thalach', 'chol', 'trestbps']
+    
+    # Scatter Plots
+    scatter_y_cols = ['Elapsed_Time_sec', 'Packets']
     visualizations.plot_scatter_plots(
-        df_clean, x_col='age', y_col_list=scatter_y_cols, 
-        target_col='target', output_file='plots/scatter_plots.png')
+        df_clean, x_col='Bytes', y_col_list=scatter_y_cols, 
+        target_col='Action', output_file='plots/scatter_plots.png')
+        
     print(f"\nVisualizations saved to the '{'plots/'}' folder.")
 
     # --- Section 3: Data Partitioning & Scaling ---
     print("\n--- Partitioning and Scaling Data ---")
 
     # 1. Separate features (X) and target (y)
-    X = df_clean.drop('target', axis=1)
-    y = df_clean['target']
-    y = y.values.reshape(-1, 1) # Reshape for calculations
-
+    X = df_clean.drop('Action', axis=1)
+    y = df_clean['Action'].values # Keep as 1D array for stratify
+    
     # 2. Split into 70% Train and 30% (Val + Test)
     X_train, X_temp, y_train, y_temp = train_test_split(
         X, y, test_size=0.3, random_state=42, stratify=y
     )
+    
     # 3. Split the 30% into 20% Validation and 10% Test
     X_val, X_test, y_val, y_test = train_test_split(
         X_temp, y_temp, test_size=(10/30), random_state=42, stratify=y_temp
     )
+
+    # Reshape y for the network (m, 1)
+    y_train = y_train.reshape(-1, 1)
+    y_val = y_val.reshape(-1, 1)
+    y_test = y_test.reshape(-1, 1)
 
     # 4. Scale the data
     scaler = StandardScaler()
@@ -104,7 +108,10 @@ if __name__ == "__main__":
     
     # 1. Initialize the network
     N_features = X_train.shape[1]
-    nn = NeuralNetwork(input_size=N_features, hidden_size=10, output_size=1)
+    num_classes = len(np.unique(y))
+    print(f"   > Detected {num_classes} output classes.")
+    
+    nn = NeuralNetwork(input_size=N_features, hidden_size=10, output_size=num_classes)
 
     # 2. Train the network
     history = nn.train(

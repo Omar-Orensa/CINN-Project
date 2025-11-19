@@ -9,23 +9,26 @@ plt.style.use('seaborn-v0_8-talk')
 def plot_target_distribution(df, target_col, output_file):
     """
     Generates a bar plot for the target variable distribution.
+    Adapted to handle any number of classes.
     """
     print(f"Generating target distribution plot... saving to {output_file}")
     plt.figure(figsize=(10, 6))
     
     # Count the values of the target column
-    counts = df[target_col].value_counts()
+    counts = df[target_col].value_counts().sort_index()
     
     # Create the bar plot
-    ax = counts.plot(kind='bar', color=['#4C72B0', '#C44E52'])
+    # We use a generic color map so it works for 2, 4, or 10 classes
+    ax = counts.plot(kind='bar', color=sns.color_palette('viridis', len(counts)))
     
     # Set titles and labels
-    ax.set_title('Heart Disease Target Distribution', fontsize=18, weight='bold')
-    ax.set_xlabel('Target', fontsize=14)
+    ax.set_title('Target Class Distribution', fontsize=18, weight='bold')
+    ax.set_xlabel('Target Class', fontsize=14)
     ax.set_ylabel('Count', fontsize=14)
     
-    # Set custom labels for 0 (No Disease) and 1 (Disease)
-    ax.set_xticklabels(['0: No Disease', '1: Disease'], rotation=0, ha='center')
+    # REMOVED: The hardcoded binary labels that caused your error.
+    # Matplotlib will now automatically label the x-axis with 0, 1, 2, 3...
+    plt.xticks(rotation=0)
     
     # Add count labels on top of bars
     for p in ax.patches:
@@ -102,12 +105,15 @@ def plot_scatter_plots(df, x_col, y_col_list, target_col, output_file):
         axes = [axes] # Make it iterable if there's only one plot
     
     for i, y_col in enumerate(y_col_list):
-        # Use seaborn's scatterplot for easy hue mapping
+        # Use seaborn's scatterplot with a generic palette
         sns.scatterplot(data=df, x=x_col, y=y_col, hue=target_col, 
-                        palette=['#4C72B0', '#C44E52'], ax=axes[i], alpha=0.7)
+                        palette='viridis', ax=axes[i], alpha=0.7)
         
         axes[i].set_title(f'{x_col} vs. {y_col} (Colored by Target)', fontsize=16)
-        axes[i].legend(title='Target', labels=['0: No Disease', '1: Disease'])
+        
+        # REMOVED: The hardcoded legend labels (0: No Disease...)
+        # Seaborn will now automatically create a correct legend for classes 0, 1, 2, 3
+        axes[i].legend(title='Target Class')
 
     plt.tight_layout()
     plt.savefig(output_file)
@@ -118,7 +124,6 @@ def plot_training_history(history, output_file):
     Generates two plots:
     1. Training & Validation Loss vs. Epochs
     2. Training & Validation Accuracy vs. Epochs
-    This fulfills the 'Graphical Reporting' requirement.
     """
     print(f"Generating training history plots... saving to {output_file}")
     
@@ -135,7 +140,7 @@ def plot_training_history(history, output_file):
     ax1.plot(epochs, history_df['train_loss'], 'o-', label='Training Loss', color='#4C72B0')
     ax1.plot(epochs, history_df['val_loss'], 'o-', label='Validation Loss', color='#C44E52')
     ax1.set_title('Training and Validation Loss', fontsize=18, weight='bold')
-    ax1.set_ylabel('Loss (BCE)', fontsize=14)
+    ax1.set_ylabel('Loss', fontsize=14)
     ax1.legend(fontsize=12)
     ax1.grid(True)
     
