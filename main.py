@@ -127,8 +127,6 @@ if __name__ == "__main__":
     visualizations.plot_training_history(history, 'plots/training_history.png')
     print(f"Training history plots saved to '{'plots/'}'.")
 
-    # ... (rest of main.py) ...
-
     # --- Section 3: Final Testing ---
     print("\n--- Final Model Evaluation on Test Set ---")
     
