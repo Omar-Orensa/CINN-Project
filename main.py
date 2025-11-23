@@ -8,8 +8,8 @@ from src.preprocessing import (
     handle_missing_values, get_numerical_statistics
 )
 from src import visualizations
-from src.neural_network import NeuralNetwork
-from src.metrics import error_calculation, calculate_accuracy
+from src.neural_network import NeuralNetwork,test_TestSet_Random1
+from src.metrics import error_Random1, calculate_accuracy
 
 # This is the main part of your script
 if __name__ == "__main__":
@@ -127,12 +127,17 @@ if __name__ == "__main__":
     visualizations.plot_training_history(history, 'plots/training_history.png')
     print(f"Training history plots saved to '{'plots/'}'.")
 
+    # ... (rest of main.py) ...
+
     # --- Section 3: Final Testing ---
     print("\n--- Final Model Evaluation on Test Set ---")
     
-    # 1. Run the "Testing Function"
+    # 1. Run the "Testing Function" as required
+    # We pass the data as a tuple (labeled_input_matrix) and the trained params (weights_matrix)
+    error_vector, test_loss = test_TestSet_Random1((X_test, y_test), nn.params)
+    
+    # We still calculate accuracy for reporting, though the function only requires returning error
     test_preds, _ = nn.forward_pass(X_test)
-    _, test_loss = nn.evaluate(X_test, y_test)
     test_accuracy = calculate_accuracy(test_preds, y_test)
     
     # 2. Report final results

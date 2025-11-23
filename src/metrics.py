@@ -8,7 +8,7 @@ def one_hot_encode(y, num_classes):
         one_hot[i, int(y[i])] = 1
     return one_hot
 
-def error_calculation(Y_pred, Y_true):
+def error_Random1(Y_pred, Y_true):
     """
     Computes Categorical Cross-Entropy Loss.
     Y_pred: Softmax probabilities (batch_size, 4)

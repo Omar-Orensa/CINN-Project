@@ -1,6 +1,6 @@
 import numpy as np
 from src.activations import sigmoid, relu, softmax, relu_derivative  # Update imports
-from src.metrics import one_hot_encode,error_calculation,calculate_accuracy  # Import the helper we just made
+from src.metrics import one_hot_encode,error_Random1,calculate_accuracy  # Import the helper we just made
 
 class NeuralNetwork:
     """
@@ -117,7 +117,7 @@ class NeuralNetwork:
         self.params['W2'] = W2 - learning_rate * dW2
         self.params['b2'] = b2 - learning_rate * db2
 
-    def evaluate(self, X_set, Y_set):
+    def test_ValidationSet_Random1(self, X_set, Y_set):
         """
         Evaluates the network's performance on a given dataset (e.g., validation or test).
         This single function fulfills the requirements for both the
@@ -137,10 +137,11 @@ class NeuralNetwork:
         predictions, _ = self.forward_pass(X_set)
         
         # 2. Compute the error vector and aggregated error
-        error_vector, agg_error = error_calculation(predictions, Y_set)
+        error_vector, agg_error = error_Random1(predictions, Y_set)
         
         # 3. Return the values as required by the PDF
         return error_vector, agg_error
+    
     
     def train(self, X_train, y_train, X_val, y_val, epochs, learning_rate, batch_size=100):
         """
@@ -196,12 +197,12 @@ class NeuralNetwork:
             
             # 1. Get metrics for the FULL training set
             train_preds, _ = self.forward_pass(X_train)
-            _, train_loss = self.evaluate(X_train, y_train)
+            _, train_loss = self.test_ValidationSet_Random1(X_train, y_train)
             train_acc = calculate_accuracy(train_preds, y_train)
             
             # 2. Get metrics for the validation set
             val_preds, _ = self.forward_pass(X_val)
-            _, val_loss = self.evaluate(X_val, y_val)
+            _, val_loss = self.test_ValidationSet_Random1(X_val, y_val)
             val_acc = calculate_accuracy(val_preds, y_val)
             
             # 3. Store metrics in history
@@ -217,3 +218,43 @@ class NeuralNetwork:
 
         print("--- Training Complete ---")
         return history
+    
+def test_TestSet_Random1(labeled_input_matrix, weights_matrix):
+        """
+        Evaluates the trained network on the independent test set.
+        Executes a forward pass using the provided weights and computes the error.
+        
+        Args:
+            labeled_input_matrix: A tuple containing (X_test, y_test).
+            weights_matrix: A dictionary containing 'W1', 'b1', 'W2', 'b2'.
+            
+        Returns:
+            Error_Vector: The individual error for each sample.
+            Error: The single aggregated error metric.
+        """
+        # 1. Unpack the inputs
+        X_input, Y_target = labeled_input_matrix
+        
+        # 2. Unpack the weights
+        W1, b1 = weights_matrix['W1'], weights_matrix['b1']
+        W2, b2 = weights_matrix['W2'], weights_matrix['b2']
+        
+        # 3. Perform Forward Pass (using the passed weights)
+        # Layer 1
+        Z1 = np.dot(X_input, W1) + b1
+        A1 = relu(Z1)
+        
+        # Layer 2
+        Z2 = np.dot(A1, W2) + b2
+        
+        # Detect if Binary (1 output) or Multi-class (>1 output) to choose activation
+        if W2.shape[1] == 1:
+            A2 = sigmoid(Z2)
+        else:
+            A2 = softmax(Z2)
+            
+        # 4. Compute Error
+        # We use the error_calculation function from metrics.py
+        Error_Vector, Error = error_Random1(A2, Y_target)
+        
+        return Error_Vector, Error
