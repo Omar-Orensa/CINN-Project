@@ -162,3 +162,13 @@ def balance_data(df, target_col='Action', target_count=20000):
     
     print(f"  > New total samples: {len(df_balanced)}")
     return df_balanced
+
+DATA_FILE = 'data/log2.csv' 
+df = load_firewall_data(DATA_FILE)
+
+# df = balance_data(df)
+
+# 2. Generate summary of the raw data
+summary_table_raw = get_feature_summary(df)
+print("\n--- Feature Summary (Raw Data) ---")
+print(summary_table_raw)
