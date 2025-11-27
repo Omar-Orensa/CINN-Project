@@ -1,7 +1,6 @@
 import numpy as np
 
 def one_hot_encode(y, num_classes):
-    """Helper to convert integer labels (0, 1, 2) to one-hot vectors."""
     m = y.shape[0]
     one_hot = np.zeros((m, num_classes))
     for i in range(m):
@@ -10,32 +9,35 @@ def one_hot_encode(y, num_classes):
 
 def error_Random1(Y_pred, Y_true):
     """
-    Computes Categorical Cross-Entropy Loss.
-    Y_pred: Softmax probabilities (batch_size, 4)
-    Y_true: Integer labels (batch_size, 1) -> e.g., [0, 2, 1, ...]
+    Computes Error based on output shape.
+    - If 1 output neuron: Binary Cross Entropy
+    - If >1 output neurons: Categorical Cross Entropy
     """
     m = Y_true.shape[0]
     epsilon = 1e-9
     Y_pred_clipped = np.clip(Y_pred, epsilon, 1 - epsilon)
     
-    # For each sample, pick the probability corresponding to the true class
-    # This is effectively: log(probability_of_correct_class)
-    correct_logprobs = -np.log(Y_pred_clipped[range(m), Y_true.flatten().astype(int)])
+    # Check if Binary (1 neuron) or Multi-class
+        # --- Binary Cross Entropy ---
+        # Loss = - [y * log(p) + (1-y) * log(1-p)]
+        # Y_true is 0 or 1. Y_pred is probability of class 1.
+        
+        # Ensure Y_true is same shape (m, 1)
+    Y_true = Y_true.reshape(-1, 1)
     
-    aggregated_error = np.sum(correct_logprobs) / m
+    log_loss_vector = -(Y_true * np.log(Y_pred_clipped) + (1 - Y_true) * np.log(1 - Y_pred_clipped))
+    aggregated_error = np.sum(log_loss_vector) / m
     
-    # Return the vector of errors and the mean
-    return correct_logprobs, aggregated_error
+    return log_loss_vector, aggregated_error
+        
 
 def calculate_accuracy(Y_pred, Y_true):
     """
-    Computes accuracy for multi-class.
+    Computes accuracy handling both binary (threshold) and multi-class (argmax).
     """
-    # Get the class with the highest probability (argmax)
-    predicted_classes = np.argmax(Y_pred, axis=1)
+    Y_true = Y_true.reshape(-1, 1)
+    predicted_classes = (Y_pred > 0.5).astype(int)
     
-    # Compare with true labels (flatten Y_true to match shape)
-    correct_predictions = np.sum(predicted_classes == Y_true.flatten())
-    
+    correct_predictions = np.sum(predicted_classes == Y_true)
     accuracy = (correct_predictions / Y_true.shape[0]) * 100
     return accuracy

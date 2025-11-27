@@ -2,14 +2,13 @@ import pandas as pd
 import numpy as np
 from sklearn.preprocessing import LabelEncoder
 
-def load_firewall_data(filepath):
+def load_diabetes_data(filepath):
     """
-    Loads the Internet Firewall dataset (log2.csv).
+    Loads the Diabetes Health Indicators dataset.
     
     Performs:
     1. CSV Loading.
-    2. Column Name Cleaning (removes spaces and parentheses).
-    3. Label Encoding for the target 'Action' column (allow/deny/drop/reset-both -> 0/1/2/3).
+    2. checks for Target Column 'Diabetes_binary'.
     """
     try:
         df = pd.read_csv(filepath)
@@ -17,29 +16,22 @@ def load_firewall_data(filepath):
         print(f"Error: The file '{filepath}' was not found.")
         return pd.DataFrame()
 
-    # --- Clean Column Names ---
-    # Change "Source Port" to "Source_Port", "Elapsed Time (sec)" to "Elapsed_Time_sec"
-    df.columns = [c.replace(' ', '_').replace('(', '').replace(')', '') for c in df.columns]
+    # The dataset is clean, but let's ensure the target exists
+    if 'Diabetes_binary' not in df.columns:
+        print("Error: 'Diabetes_binary' column not found.")
+        return df
+
+    # --- Multi-Class Encoding (Strictly speaking, it's already 0.0/1.0) ---
+    # We enforce integer type for the network
+    df['Diabetes_binary'] = df['Diabetes_binary'].astype(int)
     
-    # --- Multi-Class Encoding ---
-    # The 'Action' column contains strings. We need integers for the neural network.
-    le = LabelEncoder()
-    df['Action'] = le.fit_transform(df['Action'])
-    
-    # Print the mapping so you know which integer represents which class
-    # e.g., {0: 'allow', 1: 'deny', ...}
-    mapping = dict(zip(le.transform(le.classes_), le.classes_))
-    print("Target Class Mapping:", mapping)
+    print("Target Class Mapping: {0: 'No Diabetes', 1: 'Diabetes'}")
     
     return df
 
 def handle_missing_values(df):
     """
     Handles missing (NaN) values by imputing them.
-    
-    Strategy: Imputation with MEDIAN.
-    Justification: Firewall data (bytes, packets, ports) often has skewed 
-    distributions or outliers. The median is robust to outliers.
     """
     df_clean = df.copy()
     
@@ -55,11 +47,7 @@ def handle_missing_values(df):
     for col in missing_cols:
         # Calculate median (pandas automatically skips NaNs)
         median_val = df_clean[col].median()
-        
-        # Count how many are missing
         missing_count = df_clean[col].isnull().sum()
-        
-        # Fill NaNs with the median
         df_clean[col] = df_clean[col].fillna(median_val)
         
         print(f"  > Filled {col} ({missing_count} missing) with median: {median_val}")
@@ -69,7 +57,7 @@ def handle_missing_values(df):
 
 def get_feature_summary(df):
     """
-    Generates the 'Features Identification and Summary' table required by the project.
+    Generates the 'Features Identification and Summary' table.
     """
     summary_data = []
     
@@ -80,10 +68,9 @@ def get_feature_summary(df):
             'Total Values': len(df[col]),
             'Unique Values': df[col].nunique(),
             'Missing (Null) Values': df[col].isnull().sum(),
-            'Sample Value': df[col].iloc[0] # Get a representative sample
+            'Sample Value': df[col].iloc[0] 
         })
     
-    # Convert to DataFrame for nice printing
     summary_df = pd.DataFrame(summary_data)
     summary_df = summary_df.set_index('Feature')
     
@@ -91,74 +78,55 @@ def get_feature_summary(df):
 
 def get_numerical_statistics(df):
     """
-    Computes descriptive statistics for numerical features including
-    mean, median, std, variance, and range.
+    Computes descriptive statistics for numerical features.
     """
     print("Computing descriptive statistics...")
     
-    # All columns in this dataset are numerical (after encoding Action)
-    feature_cols = [c for c in df.columns if c != 'Action']
+    # Exclude the new target column
+    feature_cols = [c for c in df.columns if c != 'Diabetes_binary']
     
-    # Use describe() for standard stats
     stats_df = df[feature_cols].describe()
     
-    # Add Variance and Range (not in describe())
+    # Add Variance and Range
     stats_df.loc['variance'] = df[feature_cols].var()
     stats_df.loc['range'] = df[feature_cols].max() - df[feature_cols].min()
     
-    # Rename 50% to median
     stats_df = stats_df.rename(index={'50%': 'median'})
     
-    # Reorder for clarity
     new_order = ['count', 'mean', 'median', 'std', 'variance', 'min', '25%', '75%', 'max', 'range']
     stats_df = stats_df.reindex(new_order)
     
     return stats_df
 
-def balance_data(df, target_col='Action', target_count=20000):
+def balance_data(df, target_col='Diabetes_binary', target_count=None):
     """
-    Balances the dataset using a Hybrid Strategy:
-    - Majority classes (> target_count) are UNDERSAMPLED (rows removed).
-    - Minority classes (< target_count) are OVERSAMPLED (rows duplicated).
-    
-    Args:
-        df: Input DataFrame.
-        target_col: The column containing class labels.
-        target_count: The desired number of samples per class. 
-                      20,000 is a good balance for this specific dataset.
+    Balances the dataset.
+    Note: The '5050split' dataset is likely already balanced.
+    If target_count is None, we won't alter the size, just return.
     """
-    print(f"Balancing dataset classes to {target_count} samples each...")
+    print(f"Checking class balance for column '{target_col}'...")
     
-    # 1. Get the class counts
     class_counts = df[target_col].value_counts()
-    print(f"  > Original counts:\n{class_counts}")
+    print(f"  > Current counts:\n{class_counts}")
     
-    # 2. Separate and Resample
+    if target_count is None:
+        print("  > No target_count specified. Skipping balancing (assuming 50/50 split).")
+        return df
+
     balanced_dfs = []
-    
     for class_label in class_counts.index:
         class_df = df[df[target_col] == class_label]
         current_count = len(class_df)
         
         if current_count > target_count:
-            # UNDERSAMPLE: Randomly remove rows without replacement
-            # This speeds up training by reducing the huge Class 0
             resampled_df = class_df.sample(n=target_count, replace=False, random_state=42)
-            print(f"  > Class {class_label}: Undersampled {current_count} -> {target_count}")
-            
         elif current_count < target_count:
-            # OVERSAMPLE: Randomly duplicate rows
-            # This fixes the invisible Class 3
             resampled_df = class_df.sample(n=target_count, replace=True, random_state=42)
-            print(f"  > Class {class_label}: Oversampled {current_count} -> {target_count}")
-            
         else:
             resampled_df = class_df
             
         balanced_dfs.append(resampled_df)
             
-    # 3. Combine and Shuffle
     df_balanced = pd.concat(balanced_dfs).sample(frac=1, random_state=42).reset_index(drop=True)
-    
     print(f"  > New total samples: {len(df_balanced)}")
     return df_balanced
