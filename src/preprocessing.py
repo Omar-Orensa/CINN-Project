@@ -130,3 +130,13 @@ def balance_data(df, target_col='Diabetes_binary', target_count=None):
     df_balanced = pd.concat(balanced_dfs).sample(frac=1, random_state=42).reset_index(drop=True)
     print(f"  > New total samples: {len(df_balanced)}")
     return df_balanced
+
+DATA_FILE = 'data/log2.csv' 
+df = load_firewall_data(DATA_FILE)
+
+# df = balance_data(df)
+
+# 2. Generate summary of the raw data
+summary_table_raw = get_feature_summary(df)
+print("\n--- Feature Summary (Raw Data) ---")
+print(summary_table_raw)
