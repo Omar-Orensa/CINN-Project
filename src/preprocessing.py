@@ -131,8 +131,8 @@ def balance_data(df, target_col='Diabetes_binary', target_count=None):
     print(f"  > New total samples: {len(df_balanced)}")
     return df_balanced
 
-DATA_FILE = 'data/log2.csv' 
-df = load_firewall_data(DATA_FILE)
+DATA_FILE = 'data/diabetes_binary.csv' 
+df = load_diabetes_data(DATA_FILE)
 
 # df = balance_data(df)
 

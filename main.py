@@ -13,8 +13,9 @@ from src.metrics import calculate_accuracy
 
 if __name__ == "__main__":
     
+    np.random.seed(42)  # For reproducibility
     # --- Hyperparameters ---
-    LEARNING_RATE = 0.01
+    LEARNING_RATE = 0.001
     EPOCHS = 300
     BATCH_SIZE = 100
     
